@@ -4,6 +4,8 @@ from pathlib import Path
 import pandas as pd
 from pandas import DataFrame
 
+from precip_gstat.constants import FMT
+
 columns = list(
     pd.read_csv(
         "/home/lea/Documents/Data/meteoswiss-weather-stations/raw_files/abo/ogd-smn_abo_h_historical_2020-2029.csv.csv",
@@ -33,7 +35,12 @@ for (network, station_abbr), files in station_files.items():
         dfs.append(df)
 
     combined = (
-        pd.concat(dfs).drop_duplicates(subset=["reference_timestamp"]).sort_values("reference_timestamp")
+        pd.concat(dfs)
+        .drop_duplicates(subset=["reference_timestamp"])
+        .sort_values("reference_timestamp")
+    )
+    combined["reference_timestamp"] = pd.to_datetime(
+        combined["reference_timestamp"], format=FMT
     )
 
     out = (
@@ -45,4 +52,3 @@ for (network, station_abbr), files in station_files.items():
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     combined.to_parquet(out)
-

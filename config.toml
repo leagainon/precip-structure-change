@@ -1,4 +1,4 @@
-[DATA_LOADER]
+[PRECIP_DATA]
 # Where is the meteoswiss stations data ?
 data_folder = "/home/lea/Documents/Data/meteoswiss-weather-stations/"
 # Type of stations to consider 
@@ -6,11 +6,26 @@ smn = true
 "smn-precip" = true
 # List of station names or lat/lon window (list of station prevails if both are specified)
 stations = []
-lat_range = [46.5,47.5]
-lon_range = [6.0,7.9]
+lat_range = []#[46.5,47.5]
+lon_range = []#[6.0,7.9]
+
+# which variables of the stations data do we want to keep? 
+# Note: smn-precip netwrok only records precipitation, no other meteo variables.
+variables = ['station_abbr','reference_timestamp','rre150h0']
+merge_all_data = false
+
+[TYPOLOGY_EVENTS_DATA]
+# Do we want to work with events or do we want to work independently of the events?
+events = false 
+# Where the info about events timestamps and typology is stored 
+events_fp= "/home/lea/Documents/Data/papacharalampous-storm-typology/storm_metadata.csv"
+# Specify (or not) a time range (DD-MM-YYYY) or the type of events of interest
+start = -1
+stop = -1
+type = 'moderate'
 
 [VARIOGRAPHY]
-# how many hours will be pooled together for the variograms  
+# How many hours will be pooled together for the variograms  
 pooling = 1 #[hours]
 nbins = 4
 
