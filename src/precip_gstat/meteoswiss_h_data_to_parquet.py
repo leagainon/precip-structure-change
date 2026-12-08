@@ -3,16 +3,21 @@ from pathlib import Path
 
 import pandas as pd
 from pandas import DataFrame
+from tqdm import tqdm
 
 from precip_gstat.constants import FMT
 
+# Here, select the temporal resolution that you need t=10 minutes, h=hourly, d=daily...
+res = "t"
+# we will one file with this resoltuion and extract the columns :)
 columns = list(
     pd.read_csv(
-        "/home/lea/Documents/Data/meteoswiss-weather-stations/raw_files/abo/ogd-smn_abo_h_historical_2020-2029.csv.csv",
+        f"/home/lea/Documents/Data/meteoswiss-weather-stations/raw_files/abo/ogd-smn_abo_{res}_historical_2020-2029.csv.csv",
         sep=";",
         encoding="windows-1252",
     ).columns
 )
+print("The parquets will contain the following columns:\n", columns)
 
 # group files by (network, station_abbr)
 station_files = defaultdict(list)
@@ -25,7 +30,7 @@ for csv_file in Path(
     station_files[(network, station_abbr)].append(csv_file)
 
 # concatenate all periods per station and write one parquet
-for (network, station_abbr), files in station_files.items():
+for (network, station_abbr), files in tqdm(station_files.items()):
     dfs = []
     for csv_file in sorted(files):
         df: DataFrame = pd.read_csv(csv_file, sep=";", encoding="windows-1252")
@@ -45,7 +50,7 @@ for (network, station_abbr), files in station_files.items():
 
     out = (
         Path(
-            "/home/lea/Documents/Data/meteoswiss-weather-stations/partitioned_parquets/"
+            f"/home/lea/Documents/Data/meteoswiss-weather-stations/partitioned_parquets/{res}/"
         )
         / f"network={network}"
         / f"{station_abbr}.parquet"

@@ -69,7 +69,7 @@ def load_station_data(
     # ============================
     # 1. read the dataset file architecture
     dataset = ds.dataset(
-        f"{config['data_folder']}partitioned_parquets/",
+        f"{config['data_folder']}partitioned_parquets/{config['res']}/",
         partitioning="hive",
     )  #  hive very important here since we partiontioned the dataset
 

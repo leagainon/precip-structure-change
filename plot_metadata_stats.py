@@ -34,12 +34,12 @@ sns.set_theme(
 
 # ================== DATA LOADING ========================
 # Load the stations data: am i able to load everything or not?
-df, metadata = load_station_data(
+_, metadata = load_station_data(
     configuration=read_config("config.toml"), verbose=verbose
 )
 
 print(
-    f"The data has shape {df.shape} and the metadata has shape {metadata.shape}\n > The metadata has columns: {metadata.columns} \n > The df has columns {df.columns}"
+    f"The metadata has shape {metadata.shape}\n > The metadata has columns: {metadata.columns}"
 )
 
 # ============ DESCRIPTION OF THE GAUGE NETWORK =================

@@ -1,6 +1,8 @@
 [PRECIP_DATA]
 # Where is the meteoswiss stations data ?
 data_folder = "/home/lea/Documents/Data/meteoswiss-weather-stations/"
+# Which temporal resolution do we need?
+res = "h"
 # Type of stations to consider 
 smn = true
 "smn-precip" = true
@@ -16,7 +18,7 @@ merge_all_data = false
 
 [TYPOLOGY_EVENTS_DATA]
 # Do we want to work with events or do we want to work independently of the events?
-events = false 
+events = false
 # Where the info about events timestamps and typology is stored 
 events_fp= "/home/lea/Documents/Data/papacharalampous-storm-typology/storm_metadata.csv"
 # Specify (or not) a time range (DD-MM-YYYY) or the type of events of interest
@@ -30,7 +32,7 @@ pooling = 1 #[hours]
 nbins = 4
 
 [OUTPUT]
-output_fp = "output/tests_event2017-02-05"
+output_fp = "output/tmp-output"
 vario_figs = true
 
 save_figs = true
