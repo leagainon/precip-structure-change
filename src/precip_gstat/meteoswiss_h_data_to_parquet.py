@@ -8,11 +8,11 @@ from tqdm import tqdm
 from precip_gstat.constants import FMT
 
 # Here, select the temporal resolution that you need t=10 minutes, h=hourly, d=daily...
-res = "t"
+res = "m"
 # we will one file with this resoltuion and extract the columns :)
 columns = list(
     pd.read_csv(
-        f"/home/lea/Documents/Data/meteoswiss-weather-stations/raw_files/abo/ogd-smn_abo_{res}_historical_2020-2029.csv.csv",
+        f"/home/lea/Documents/Data/meteoswiss-weather-stations/raw_files/abo/ogd-smn_abo_{res}.csv.csv",
         sep=";",
         encoding="windows-1252",
     ).columns
@@ -23,7 +23,7 @@ print("The parquets will contain the following columns:\n", columns)
 station_files = defaultdict(list)
 for csv_file in Path(
     "/home/lea/Documents/Data/meteoswiss-weather-stations/raw_files/"
-).rglob("*_h_*.csv"):
+).rglob(f"*_{res}*.csv"):
     df_peek = pd.read_csv(csv_file, sep=";", encoding="windows-1252", nrows=1)
     network = "smn" if len(df_peek.columns) >= 4 else "smn-precip"
     station_abbr = df_peek["station_abbr"].values[0]
