@@ -16,7 +16,9 @@ lon_range = []#[6.0,7.9]
 variables = ['station_abbr','reference_timestamp','rre150h0']
 merge_all_data = false
 
-[TYPOLOGY_EVENTS_DATA]
+[EVENTS]
+precip_th = 0.1 # we need P above or equal to this threshold to consider that it is non-zero.
+dry_spell = 10 # dry spell in minutes for separating events.
 # Do we want to work with events or do we want to work independently of the events?
 events = false
 # Where the info about events timestamps and typology is stored 
@@ -32,7 +34,7 @@ pooling = 1 #[hours]
 nbins = 4
 
 [OUTPUT]
-output_fp = "output/tmp-output"
+output_fp = "output/h"
 vario_figs = true
 
 save_figs = true

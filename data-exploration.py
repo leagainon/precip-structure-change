@@ -40,11 +40,16 @@ sns.set_theme(
 # Load the stations data:
 config = read_config("config.toml")
 df, metadata = load_station_data(configuration=config, verbose=verbose)
+fp_out = config["OUTPUT"]["output_fp"]
+
+precip_var = config["PRECIP_DATA"]["variables"][-1]
+dry_spell = config["EVENTS"]["dry_spell"]
+precip_th = config["EVENTS"]["precip_th"]
+precip_res = 0.1  # the data resolution
 
 # based on how i built my configuration reader, the timestamps are always in a column 't'
 # and the name of the variable of interest must be the same as the **last** one in the "variables" field of the config file.
 # -> only keep valid observations of the variable of interest
-precip_var = config["PRECIP_DATA"]["variables"][-1]
 df = df[~pd.isna(df[precip_var])]
 
 # If we want, we can condition this computation on the season:
@@ -70,7 +75,6 @@ for s in df["season"].unique():
 
     # Rainfall is strongly intermittent: lots of zeros.
     # What is the proportion of non zero amounts in our data?
-
     df_pos = df_s[df_s[precip_var] > 0.0]
 
     print(
@@ -88,16 +92,14 @@ for s in df["season"].unique():
     #     (a true amount of 0.019 mm will only result in a 0.1 measurement, and the 0.9 left will either evaporate or be counted in the next event (carry-over error)...)
     # -> we will take into account the first fact, and only partially the 2nd (floor) as we cannot assess the amount of precipitation at time t propagated at t+1
 
-    precip_res = 0.1  # the data resolution
-
     # Compute the number of tips per interval ( and apply rint to remove float noise)
     n = np.rint(df_pos[precip_var] / precip_res).astype(int)
 
-    # Compute the in edges in agreement with that fact that gauges floor the P amount
-    # The bins should be left-inclusive and right-exclusive, starting at 0.1 (the min observable amount)
-    # and we expect a gamma or lognormal distribution: let's define the bins on the log scale, with no bin smaller than the resolution
-    # Note: the bins will not have all the same width. First bins will only contain one tip value and the last bins will contain more tips.
-    #       so we will not look at the histogram counts but frequency or density!
+    ## Compute the in edges in agreement with that fact that gauges floor the P amount
+    ## The bins should be left-inclusive and right-exclusive, starting at 0.1 (the min observable amount)
+    ## and we expect a gamma or lognormal distribution: let's define the bins on the log scale, with no bin smaller than the resolution
+    ## Note: the bins will not have all the same width. First bins will only contain one tip value and the last bins will contain more tips.
+    ##       so we will not look at the histogram counts but frequency or density!
 
     k = np.unique(
         np.round(np.geomspace(1, n.max() + 1, 60)).astype(int)
@@ -106,11 +108,11 @@ for s in df["season"].unique():
     edges = precip_res * k
     bins = np.log10(edges)
 
-    # Now we can center the tips to avoid problems (ow all obs will be on the edges and it can yield floating point problems)
-    # and we convert it back to precip amounts.
+    ## Now we can center the tips to avoid problems (ow all obs will be on the edges and it can yield floating point problems)
+    ## and we convert it back to precip amounts.
     xmid = (n + 0.5) * precip_res
 
-    # we plot the density (h of rectangles = probability/bin_width, such that the total area is 1.)
+    ## we plot the density (h of rectangles = probability/bin_width, such that the total area is 1.)
     fig, ax = plt.subplots(figsize=(12, 7))
 
     sns.histplot(
@@ -130,11 +132,8 @@ for s in df["season"].unique():
     # and in logscale!!
     grid = np.geomspace(precip_res, edges[-1], 400)
 
-    for dname, d in [
-        # ("lognorm", stats.lognorm),
-        ("gamma", stats.gamma),
-        ("weibull", stats.weibull_min),
-    ]:
+    for dname, d in [("gamma", stats.gamma), ("weibull", stats.weibull_min)]:
+        # fit the distribution carefully...
         f = fit_censored(n, d, precip_res)
         p = (f["shape"], 0, f["scale"])
         s0 = d.sf(precip_res, *p)  # P(P >= 0.1): truncation normaliser
@@ -164,37 +163,83 @@ for s in df["season"].unique():
     plt.grid()
     ax.set_ylabel(r"Probability density [decade$^{-1}$]")
     plt.xlabel("Precipitation amount [mm]")
-    str_out = precip_var
+
+    fp_out_ = f"{fp_out}_{precip_var}"
     if s != "none":
-        str_out = f"{str_out}_{s}"
-    plt.savefig(f"output/precip_{str_out}_pos_hist.pdf", format="pdf", dpi=500)
+        fp_out_ = f"{fp_out_}_{s}"
+    plt.savefig(f"{fp_out_}_pos_hist.pdf", format="pdf", dpi=500)
     plt.close()
 
     # plot the time series of cumulated amount of precip per year over the years
-    # df_s["year"] = df_s["t"].dt.year
-    # grouped_df = (
-    #    df_s[["year", "station_abbr", precip_var]]
-    #    .groupby(["year", "station_abbr"])
-    #    .sum()
-    # )
-    # grouped_df = grouped_df.reset_index(level="year")
-    # print(grouped_df)
-    # for station in grouped_df.index.unique():
-    #    plt.figure(figsize=(13, 7))
-    #    sns.lineplot(
-    #        grouped_df[grouped_df.index == station],
-    #        x="year",
-    #        y=precip_var,
-    #        marker="o",
-    #    )
-    #    plt.xlabel("Year")
-    #    plt.ylabel(f"Cumulated {precip_var} [mm]")
-    #    sns.despine()
-    #    plt.grid()
-    #    str_out = precip_var
-    #    if s != "none":
-    #        str_out = f"{str_out}_{s}"
-    #    plt.savefig(
-    #        f"output/ts_stations/yearly/{station}_{str_out}.pdf", format="pdf", dpi=500
-    #    )
-    #    plt.close()
+    df_s["year"] = df_s["t"].dt.year
+    df_s_cum = (
+        df_s[["year", "station_abbr", precip_var]]
+        .groupby(["station_abbr", "year"])
+        .sum()
+    )
+    df_s_cum = df_s_cum.reset_index(level="year")
+    for station in df_s_cum.index.unique():
+        # plot the cumulated precip amounts per station and per year
+        plt.figure(figsize=(13, 7))
+        sns.lineplot(
+            df_s_cum[df_s_cum.index == station],
+            x="year",
+            y=precip_var,
+            marker="o",
+        )
+        plt.xlabel("Year")
+        plt.ylabel(f"{precip_var} [mm]")
+        sns.despine()
+        plt.grid()
+        str_out = precip_var
+        if s != "none":
+            str_out = f"{str_out}_{s}"
+        plt.savefig(
+            f"output/ts_stations/yearly/{station}_{str_out}.pdf", format="pdf", dpi=500
+        )
+        plt.close()
+
+    # Plot the mean duration of consecutive records of precip
+    df_s = df_s.sort_values(by=["station_abbr", "t"]).copy()
+    # Identify precipitation events
+    df_s["P"] = df_s[precip_var] > precip_th
+    # Identify groups of consecutive precipitation events
+    # with the logic of incrementing a number only when False are encountered: all non zero P consecutive
+    # timesteps will have the same identifier "event_idx"
+    df_s["event_idx"] = (~df_s["P"]).groupby(df_s["station_abbr"]).cumsum()
+
+    # and now we can filter these consecutive non zero blocks, and measure the
+    # duration they have.
+    event_duration = (
+        df_s[df_s["P"]]
+        .groupby(["station_abbr", "event_idx"])["t"]
+        .agg(lambda x: x.max() - x.min())
+    ).to_frame("d")
+    event_duration["mins"] = event_duration["d"].dt.total_seconds().div(60).astype(int)
+    print(
+        f"mean duration of consecutive non zero measurements is: {event_duration['d'].mean()}"
+    )
+
+    d_min = 60
+    d_max = event_duration["mins"].max()
+
+    bins = np.log10(np.linspace(d_min, d_max, int((d_max - d_min) / 60 + 1)))
+    event_duration["m_mid"] = event_duration["mins"] + 30
+
+    plt.figure(figsize=(12, 7))
+    sns.histplot(
+        event_duration,
+        x="m_mid",
+        bins=bins,
+        color=PARULA_COLOURS[1],
+        stat="density",
+        log_scale=True,
+    )
+    plt.xlabel(
+        f"Duration of consecutive recordings of {precip_var}>{precip_th} [minutes]"
+    )
+    plt.grid()
+    sns.despine()
+    plt.ylabel("Density")
+    plt.tight_layout()
+    plt.savefig(f"{fp_out_}_event_duration.pdf", format="pdf", dpi=500)
